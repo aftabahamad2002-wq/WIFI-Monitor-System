@@ -2,36 +2,54 @@ import subprocess
 import time
 from datetime import datetime
 
-host = "8.8.8.8"
+# -----------------------------
+# Targets for diagnosis
+# -----------------------------
+router = "192.168.1.1"
+internet = "8.8.8.8"
+dns = "google.com"
 
-while True:
-    # run ping command
+
+# -----------------------------
+# Function to check connectivity
+# -----------------------------
+def check_host(host):
     result = subprocess.run(
         ["ping", "-c", "1", host],
         capture_output=True,
         text=True
     )
+    return result.returncode == 0
 
+
+# -----------------------------
+# Main monitoring loop
+# -----------------------------
+while True:
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # check if internet is working
-    if result.returncode == 0:
-        output = result.stdout
+    router_status = check_host(router)
+    internet_status = check_host(internet)
+    dns_status = check_host(dns)
 
-        # extract latency
-        try:
-            latency = output.split("time=")[-1].split(" ")[0]
-            message = f"[{current_time}] Network UP | Latency: {latency} ms"
-        except:
-            message = f"[{current_time}] Network UP | Latency: N/A"
+    # -------------------------
+    # Diagnosis Logic
+    # -------------------------
+    if not router_status:
+        message = f"[{current_time}] ❌ Router NOT reachable → Local Wi-Fi / Device issue"
+    elif router_status and not internet_status:
+        message = f"[{current_time}] ❌ Internet NOT reachable → ISP issue likely"
+    elif internet_status and not dns_status:
+        message = f"[{current_time}] ⚠ DNS issue → Domain resolution problem"
     else:
-        message = f"[{current_time}] Network DOWN"
+        message = f"[{current_time}] ✔ Network OK"
 
+    # Output
     print(message)
 
-    # save log
+    # Save log
     with open("network_log.txt", "a") as file:
         file.write(message + "\n")
 
-    # wait 5 seconds before next check
+    # Wait before next check
     time.sleep(5)
